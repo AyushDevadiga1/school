@@ -1,0 +1,292 @@
+@import "tailwindcss";
+
+@theme {
+  --color-abyss: #0a0a0a;
+  --color-panel: #141414;
+  --color-panel-2: #1c1c1c;
+  --color-edge: #2e2e2e;
+  --color-edge-bright: #4a4a4a;
+  --color-mute: #8a8a8a;
+  --color-fog: #c9c9c9;
+}
+
+html,
+body {
+  background-color: var(--color-abyss);
+  color: #f5f5f5;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #f5f5f5;
+  color: #0a0a0a;
+}
+
+/* sharp edges everywhere */
+* {
+  border-radius: 0 !important;
+}
+
+/* theme accent — monochrome by default, swap via data-theme */
+:root,
+[data-theme="mono"] {
+  --accent: #f5f5f5;
+  --accent-dim: rgba(255, 255, 255, 0.14);
+}
+[data-theme="arcane"] {
+  --accent: #a78bfa;
+  --accent-dim: rgba(167, 139, 250, 0.22);
+}
+[data-theme="gilt"] {
+  --accent: #e8c37a;
+  --accent-dim: rgba(232, 195, 122, 0.2);
+}
+
+.text-accent {
+  color: var(--accent);
+}
+.border-accent {
+  border-color: var(--accent);
+}
+.border-accent-soft {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.bg-accent {
+  background-color: var(--accent);
+}
+.hover-accent:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* portal corner ticks light up with accent on hover */
+.portal-cell .tick {
+  transition: border-color 0.25s ease;
+}
+.portal-cell:hover .tick {
+  border-color: var(--accent);
+}
+
+/* slow pulse for glow stones */
+@keyframes stone-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+.stone-breathe {
+  animation: stone-breathe 7s ease-in-out infinite;
+}
+
+/* ---- ambient layers ---- */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+.bg-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.02) 0px,
+    rgba(255, 255, 255, 0.02) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+.bg-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 40%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--accent);
+  opacity: 0.12;
+}
+
+/* ---- motion ---- */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: marquee 36s linear infinite;
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+.animate-float {
+  animation: float-y 6s ease-in-out infinite;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-spin-slow {
+  animation: spin-slow 30s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.pulse-ring {
+  animation: pulse-ring 2.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.animate-blink {
+  animation: blink 1.6s steps(2, start) infinite;
+}
+
+/* staggered reveal */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* xp bar shimmer sweep */
+@keyframes xp-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.xp-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.xp-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: xp-shimmer 2.8s ease-in-out infinite;
+}
+
+/* accent gradient — works with any theme accent */
+.accent-gradient {
+  background: linear-gradient(
+    135deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 55%, #ffffff 45%)
+  );
+}
+.accent-gradient-text {
+  background: linear-gradient(
+    120deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 50%, #ffffff 50%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* press feedback */
+.pressable {
+  transition: transform 0.15s ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* hover float for glyphs */
+.group:hover .float-on-hover {
+  animation: float-y 2.4s ease-in-out infinite;
+}
+
+/* stat card hover lift */
+.stat-card {
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  background-color: var(--color-panel-2);
+}
+
+/* slide-in page transition — no blur */
+@keyframes slide-in {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* thin scrollbar, monochrome */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+::-webkit-scrollbar-thumb {
+  background: #2e2e2e;
+  border: 2px solid #0a0a0a;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4a4a4a;
+}

@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getCurrentUser, logout } from "../lib/auth";
+import { xpForLevel } from "../lib/game";
 import ThemeToggle from "../components/ThemeToggle";
 import GlowStone from "../components/GlowStone";
 import Backdrop from "../components/Backdrop";
 import RuneField from "../components/RuneField";
 import Divider from "../components/Divider";
+import QuestModal from "../components/QuestModal";
 
 const PORTALS = [
   { name: "Mathematics", code: "MTH", glyph: "∆", desc: "Numbers & logic" },
@@ -22,35 +24,81 @@ const TEASER_QUESTS = [
 ];
 
 const btnCls =
-  "border border-edge bg-panel px-4 py-2 text-xs font-semibold uppercase tracking-widest text-fog transition-colors hover:border-edge-bright hover:text-white";
+  "pressable border border-edge bg-panel px-4 py-2 text-xs font-semibold uppercase tracking-widest text-fog transition-colors hover:border-edge-bright hover:text-white";
+
+// ---- journey path geometry ----
+// quadratic bezier P0(50,64) C(440,6) P1(850,64); nodes sampled along it
+const P0 = { x: 50, y: 64 };
+const PC = { x: 440, y: 6 };
+const P1 = { x: 850, y: 64 };
+const bez = (t) => ({
+  x: (1 - t) ** 2 * P0.x + 2 * (1 - t) * t * PC.x + t * t * P1.x,
+  y: (1 - t) ** 2 * P0.y + 2 * (1 - t) * t * PC.y + t * t * P1.y,
+});
+
+const JOURNEY = [
+  { t: 0.0, label: "YOU", sub: "Level 1", kind: "start" },
+  { t: 0.16, label: "FIRST TRIAL", sub: "+50 XP", kind: "trial", glyph: "✦" },
+  { t: 0.34, label: "MTH", sub: "Portal", kind: "portal", portal: PORTALS[0] },
+  { t: 0.5, label: "SCI", sub: "Portal", kind: "portal", portal: PORTALS[1] },
+  { t: 0.66, label: "HIS", sub: "Portal", kind: "portal", portal: PORTALS[2] },
+  { t: 0.82, label: "LIT", sub: "Portal", kind: "portal", portal: PORTALS[3] },
+  { t: 1.0, label: "HEROES", sub: "Sealed", kind: "court", glyph: "♛" },
+];
+const pathD = `M ${P0.x} ${P0.y} Q ${PC.x} ${PC.y} ${P1.x} ${P1.y}`;
+// padded viewBox so edge labels never clip
+const VB = "-40 -14 980 172";
 
 export default function Home() {
   const navigate = useNavigate();
+  const rootRef = useRef(null);
   const [activePortal, setActivePortal] = useState(null);
+  const [questOpen, setQuestOpen] = useState(false);
+  const [, setRefresh] = useState(0);
   const user = getCurrentUser();
   if (!user) {
     navigate("/login");
     return null;
   }
 
+  const xpPct = Math.min(100, (user.xp / xpForLevel(user.level)) * 100);
+
+  // cheap parallax: write CSS vars directly, CSS transition smooths it
+  const onMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const el = rootRef.current;
+    if (!el) return;
+    el.style.setProperty("--px", `${((e.clientX - r.left) / r.width - 0.5) * 70}`);
+    el.style.setProperty("--py", `${((e.clientY - r.top) / r.height - 0.5) * 70}`);
+  };
+
+  const nodeClick = (n) => {
+    if (n.kind === "trial") setQuestOpen(true);
+    else if (n.kind === "portal") setActivePortal(n.portal);
+    else if (n.kind === "court") setActivePortal({ code: "CRT", name: "Heroes' Court", glyph: "♛", desc: "Legends & mentors", sealed: true });
+  };
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-abyss">
+    <div
+      ref={rootRef}
+      onMouseMove={onMove}
+      className="relative min-h-screen overflow-hidden bg-abyss"
+    >
       {/* ambient layers */}
       <Backdrop />
       <RuneField />
-      <GlowStone className="stone-breathe absolute -left-20 top-24 h-64 w-64 opacity-50" />
-      <GlowStone
-        className="stone-breathe absolute -right-16 top-1/3 h-56 w-56 opacity-40"
-        style={{ animationDelay: "2s" }}
-      />
-      <GlowStone
-        className="stone-breathe absolute bottom-40 left-1/4 h-40 w-40 opacity-30"
-        style={{ animationDelay: "4s" }}
-      />
-      <GlowStone
-        className="stone-breathe absolute right-[12%] bottom-10 h-28 w-28 opacity-35"
-        style={{ animationDelay: "1s" }}
-      />
+      <div className="parallax absolute -left-20 top-24" style={{ "--depth": "1.2" }}>
+        <GlowStone className="stone-breathe h-64 w-64 opacity-50" />
+      </div>
+      <div className="parallax absolute -right-16 top-1/3" style={{ "--depth": "0.6" }}>
+        <GlowStone className="stone-breathe h-56 w-56 opacity-40" style={{ animationDelay: "2s" }} />
+      </div>
+      <div className="parallax absolute bottom-40 left-1/4" style={{ "--depth": "0.8" }}>
+        <GlowStone className="stone-breathe h-40 w-40 opacity-30" style={{ animationDelay: "4s" }} />
+      </div>
+      <div className="parallax absolute right-[12%] bottom-10" style={{ "--depth": "1.5" }}>
+        <GlowStone className="stone-breathe h-28 w-28 opacity-35" style={{ animationDelay: "1s" }} />
+      </div>
 
       {/* watermark glyph */}
       <span
@@ -66,7 +114,7 @@ export default function Home() {
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 py-8">
         {/* top bar */}
-        <header className="mb-16 flex items-center justify-between border-b border-edge pb-5">
+        <header className="mb-10 flex items-center justify-between border-b border-edge pb-5">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center border border-edge bg-panel">
               <span className="text-sm font-extrabold text-white">S</span>
@@ -95,16 +143,36 @@ export default function Home() {
           </nav>
         </header>
 
+        {/* HUD vitals */}
+        <div className="animate-fade-up mb-10 flex flex-wrap items-center gap-x-8 gap-y-3 border border-edge bg-panel/70 px-5 py-3">
+          <span className="border border-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-accent">
+            LV {user.level}
+          </span>
+          <div className="flex min-w-40 flex-1 items-center gap-3">
+            <span className="text-[9px] font-bold uppercase tracking-widest text-mute">XP</span>
+            <div className="xp-shimmer h-1.5 flex-1 border border-edge bg-abyss">
+              <div className="accent-gradient h-full" style={{ width: `${xpPct}%` }} />
+            </div>
+            <span className="text-[10px] font-bold text-fog">{user.xp}</span>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-widest text-mute">
+            Grade {user.grade}
+          </span>
+          <span className="hidden text-[10px] font-bold uppercase tracking-widest text-mute md:inline">
+            {user.name}
+          </span>
+        </div>
+
         {/* greeting */}
-        <div className="relative mb-14">
+        <div className="animate-fade-up mb-14" style={{ animationDelay: "80ms" }}>
           <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-mute">
             Realm Status: Active
           </p>
-          <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+          <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
             {user.name.split(" ")[0]}
           </h1>
           <p className="mt-3 text-sm text-mute">
-            Level {user.level} · Grade {user.grade} · {user.xp} XP
+            The realm stirs. Choose thy path, scholar.
           </p>
           <Divider className="mt-8 max-w-md" />
         </div>
@@ -122,7 +190,7 @@ export default function Home() {
               <button
                 key={p.name}
                 onClick={() => setActivePortal(p)}
-                className="portal-cell pressable group relative flex h-44 flex-col justify-between bg-abyss p-5 text-left transition-colors hover:bg-panel"
+                className="portal-cell pressable group relative flex h-48 flex-col justify-between bg-abyss p-5 text-left transition-colors duration-300 hover:bg-accent-tint"
               >
                 {/* corner ticks */}
                 <span className="tick absolute left-0 top-0 h-2 w-2 border-l border-t border-edge-bright" />
@@ -134,7 +202,7 @@ export default function Home() {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-mute">
                     {p.code}
                   </span>
-                  <span className="text-xl text-mute transition-colors duration-300 group-hover:text-accent">
+                  <span className="text-2xl text-mute transition-all duration-300 group-hover:scale-125 group-hover:text-accent">
                     {p.glyph}
                   </span>
                 </span>
@@ -150,15 +218,95 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 02 — quest teaser */}
-        <section className="mt-16 max-w-4xl">
+        {/* 02 — journey path */}
+        <section className="animate-fade-up mt-16" style={{ animationDelay: "160ms" }}>
           <div className="mb-4 flex items-baseline gap-3">
             <span className="text-[10px] font-bold text-accent">02</span>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-mute">
+              The Journey Path
+            </p>
+          </div>
+          <div className="stacked max-w-4xl overflow-hidden border border-edge bg-panel/60 px-4 py-8 sm:px-8">
+            <svg viewBox={VB} className="h-auto w-full">
+              {/* path */}
+              <path d={pathD} fill="none" stroke="#2e2e2e" strokeWidth="1.5" strokeDasharray="5 7" />
+              {JOURNEY.map((n) => {
+                const { x, y } = bez(n.t);
+                const active = n.kind !== "court";
+                const isTrial = n.kind === "trial";
+                return (
+                  <g
+                    key={n.label}
+                    className={active ? "cursor-pointer" : "cursor-not-allowed opacity-70"}
+                    onClick={() => nodeClick(n)}
+                  >
+                    {/* hit area */}
+                    <circle cx={x} cy={y} r="22" fill="transparent" />
+                    {/* node */}
+                    <rect
+                      x={x - 11}
+                      y={y - 11}
+                      width="22"
+                      height="22"
+                      fill={isTrial ? "var(--accent)" : "#0a0a0a"}
+                      stroke={isTrial ? "var(--accent)" : "#4a4a4a"}
+                      strokeWidth="1.5"
+                      className="transition-all duration-300"
+                    />
+                    <text
+                      x={x}
+                      y={y + 4}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight="800"
+                      fill={isTrial ? "#0a0a0a" : "#e6e1f5"}
+                    >
+                      {n.glyph ?? n.label.charAt(0)}
+                    </text>
+                    {/* labels */}
+                    <text
+                      x={x}
+                      y={y + 30}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fontWeight="700"
+                      letterSpacing="1.5"
+                      fill={isTrial ? "var(--accent)" : "#8a8a8a"}
+                    >
+                      {n.label}
+                    </text>
+                    <text
+                      x={x}
+                      y={y + 42}
+                      textAnchor="middle"
+                      fontSize="8"
+                      letterSpacing="1"
+                      fill="#5a5a5a"
+                    >
+                      {n.sub}
+                    </text>
+                    {isTrial && (
+                      <circle cx={x} cy={y} r="16" fill="none" stroke="var(--accent)" strokeWidth="0.8" className="animate-pulse" opacity="0.6" />
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+            <p className="mt-2 text-center text-[10px] uppercase tracking-[0.3em] text-mute">
+              Follow the path — the First Trial is ready now
+            </p>
+          </div>
+        </section>
+
+        {/* 03 — quest teaser */}
+        <section className="animate-fade-up mt-16 max-w-4xl" style={{ animationDelay: "240ms" }}>
+          <div className="mb-4 flex items-baseline gap-3">
+            <span className="text-[10px] font-bold text-accent">03</span>
             <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-mute">
               Incident Log — Upcoming Quests
             </p>
           </div>
-          <div className="border border-edge bg-panel/60">
+          <div className="stacked border border-edge bg-panel">
             {TEASER_QUESTS.map((q, i) => (
               <div
                 key={q.id}
@@ -180,22 +328,22 @@ export default function Home() {
             ))}
             <div className="border-t border-edge px-5 py-3">
               <p className="text-[11px] text-mute">
-                The Orb has foreseen these trials. They shall unseal when you
-                are ready.
+                The Orb has foreseen these trials. They shall unseal when thou
+                art ready.
               </p>
             </div>
           </div>
         </section>
 
-        {/* 03 — heroes */}
-        <section className="mt-16 max-w-4xl">
+        {/* 04 — heroes */}
+        <section className="animate-fade-up mt-16 max-w-4xl" style={{ animationDelay: "320ms" }}>
           <div className="mb-4 flex items-baseline gap-3">
-            <span className="text-[10px] font-bold text-accent">03</span>
+            <span className="text-[10px] font-bold text-accent">04</span>
             <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-mute">
               Sealed Sector
             </p>
           </div>
-          <div className="border border-dashed border-edge bg-panel/50 p-8">
+          <div className="stacked border border-dashed border-edge bg-panel/60 p-8">
             <h2 className="text-xl font-extrabold tracking-tight text-white">
               Heroes' Court
             </h2>
@@ -220,54 +368,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* portal modal */}
-        {activePortal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-            onClick={() => setActivePortal(null)}
-          >
-            <div
-              className="relative w-full max-w-md border border-edge bg-panel p-8 text-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <span className="tick absolute left-0 top-0 h-3 w-3 border-l border-t border-accent" />
-              <span className="tick absolute right-0 top-0 h-3 w-3 border-r border-t border-accent" />
-              <span className="tick absolute bottom-0 left-0 h-3 w-3 border-b border-l border-accent" />
-              <span className="tick absolute bottom-0 right-0 h-3 w-3 border-b border-r border-accent" />
-
-              <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-mute">
-                Portal // {activePortal.code}
-              </p>
-              <p className="mt-4 text-6xl text-accent">{activePortal.glyph}</p>
-              <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-white">
-                {activePortal.name}
-              </h3>
-              <p className="mt-2 text-sm text-mute">{activePortal.desc}</p>
-              <p className="mx-auto mt-4 max-w-xs text-xs leading-relaxed text-mute">
-                The portal hums with sealed trials. The Orb foresees thy first
-                quest in the Daily Trial — or consult it for lore.
-              </p>
-              <div className="mt-6 flex justify-center gap-2">
-                <button
-                  onClick={() => setActivePortal(null)}
-                  className="border border-edge px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-fog transition-colors hover:border-edge-bright hover:text-white"
-                >
-                  Step Back
-                </button>
-                <button
-                  onClick={() => {
-                    setActivePortal(null);
-                    navigate("/dashboard");
-                  }}
-                  className="accent-gradient pressable px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-black transition-opacity hover:opacity-85"
-                >
-                  To Thy Trial
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* side coordinate readout */}
         <div className="pointer-events-none absolute right-8 top-1/2 hidden -translate-y-1/2 rotate-90 lg:block">
           <p className="text-[9px] font-bold uppercase tracking-[0.5em] text-mute">
@@ -280,6 +380,64 @@ export default function Home() {
         </footer>
       </div>
 
+      {/* portal modal */}
+      {activePortal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setActivePortal(null)}
+        >
+          <div
+            className="relative w-full max-w-md border border-edge bg-panel p-8 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="tick absolute left-0 top-0 h-3 w-3 border-l border-t border-accent" />
+            <span className="tick absolute right-0 top-0 h-3 w-3 border-r border-t border-accent" />
+            <span className="tick absolute bottom-0 left-0 h-3 w-3 border-b border-l border-accent" />
+            <span className="tick absolute bottom-0 right-0 h-3 w-3 border-b border-r border-accent" />
+
+            <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-mute">
+              Portal // {activePortal.code}
+            </p>
+            <p className="mt-4 text-6xl text-accent">{activePortal.glyph}</p>
+            <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-white">
+              {activePortal.name}
+            </h3>
+            <p className="mt-2 text-sm text-mute">{activePortal.desc}</p>
+            <p className="mx-auto mt-4 max-w-xs text-xs leading-relaxed text-mute">
+              {activePortal.sealed
+                ? "This sector is sealed. Legends await those who prove themselves worthy."
+                : "The portal hums with sealed trials. The First Trial is ready — or consult the Orb for lore."}
+            </p>
+            <div className="mt-6 flex justify-center gap-2">
+              <button
+                onClick={() => setActivePortal(null)}
+                className="border border-edge px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-fog transition-colors hover:border-edge-bright hover:text-white"
+              >
+                Step Back
+              </button>
+              {!activePortal.sealed && (
+                <button
+                  onClick={() => {
+                    setActivePortal(null);
+                    setQuestOpen(true);
+                  }}
+                  className="accent-gradient pressable px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-black transition-opacity hover:opacity-85"
+                >
+                  To Thy Trial
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {questOpen && (
+        <QuestModal
+          user={user}
+          onClose={() => setQuestOpen(false)}
+          onComplete={() => setRefresh((r) => r + 1)}
+        />
+      )}
     </div>
   );
 }

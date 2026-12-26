@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TRIAL } from "../data/trial";
 import { updateUser } from "../lib/auth";
+import { applyXp } from "../lib/game";
 
 // Mock quest modal — playable MCQ trial with lock-in answer checking.
 // Awards local XP + skill attunement on completion.
@@ -27,11 +28,14 @@ export default function QuestModal({ user, onClose, onComplete }) {
       for (const question of TRIAL.questions) {
         skills[question.skill] = (skills[question.skill] ?? 0) + 1;
       }
-      updateUser(user.id, { xp: (user.xp ?? 0) + TRIAL.xp, skills });
+      const prog = applyXp(user, TRIAL.xp);
+      updateUser(user.id, { xp: prog.xp, level: prog.level, skills });
       setEarned({
         xp: TRIAL.xp,
         score,
         total: TRIAL.questions.length,
+        level: prog.level,
+        leveled: prog.leveled,
         skills: [...new Set(TRIAL.questions.map((x) => x.skill))],
       });
       onComplete?.();
@@ -93,6 +97,11 @@ export default function QuestModal({ user, onClose, onComplete }) {
               <p className="accent-gradient-text mt-1 text-lg font-extrabold">
                 Score {earned.score}/{earned.total}
               </p>
+              {earned.leveled && (
+                <p className="mt-2 animate-fade-up text-sm font-extrabold uppercase tracking-[0.3em] text-accent">
+                  ⬆ Level Up — Level {earned.level}
+                </p>
+              )}
               <p className="mt-2 text-sm text-mute">
                 Attuned:{" "}
                 {earned.skills

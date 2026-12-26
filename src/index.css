@@ -46,6 +46,36 @@ body {
   --accent-dim: rgba(232, 195, 122, 0.2);
 }
 
+/* derived accent shades — computed from --accent via color-mix */
+:root,
+[data-theme="mono"],
+[data-theme="arcane"],
+[data-theme="gilt"] {
+  --accent-hi: color-mix(in srgb, var(--accent) 65%, #ffffff);
+  --accent-lo: color-mix(in srgb, var(--accent) 65%, #000000);
+  --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-tint-2: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.text-accent-hi {
+  color: var(--accent-hi);
+}
+.text-accent-lo {
+  color: var(--accent-lo);
+}
+.border-accent-lo {
+  border-color: var(--accent-lo);
+}
+.bg-accent-tint {
+  background-color: var(--accent-tint);
+}
+.bg-accent-tint-2 {
+  background-color: var(--accent-tint-2);
+}
+.shadow-accent {
+  box-shadow: 0 0 32px var(--accent-dim);
+}
+
 .text-accent {
   color: var(--accent);
 }
@@ -232,6 +262,40 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* stacked layer — offset shade plate behind a card */
+.stacked {
+  position: relative;
+}
+.stacked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate(7px, 7px);
+  border: 1px solid var(--accent-lo);
+  opacity: 0.3;
+  z-index: -1;
+}
+
+/* mouse parallax layer — driven by --px/--py set on the page root */
+.parallax {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate(
+    calc(var(--px, 0) * var(--depth, 1) * 1px),
+    calc(var(--py, 0) * var(--depth, 1) * 1px)
+  );
+}
+
+/* radar node hover */
+.radar-dot {
+  transition:
+    r 0.2s ease,
+    fill 0.2s ease;
+}
+.radar-dot:hover {
+  r: 6px;
+  fill: #ffffff;
 }
 
 /* press feedback */
